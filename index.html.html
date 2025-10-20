@@ -1,0 +1,111 @@
+😃, [20.10.2025 2:30]
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Авто-фото в Telegram</title>
+    <style>
+        body { font-family: Arial; text-align: center; padding: 20px; }
+        input { width: 300px; padding: 10px; margin: 5px; }
+        button { background: #4CAF50; color: white; padding: 10px 20px; border: none; cursor: pointer; margin: 10px; }
+        #status { margin: 20px; padding: 15px; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .loading { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <h1>📸 Авто-фото в Telegram</h1>
+    
+    <div>
+        <input type="text" id="botToken" placeholder="8283462960:AAEfyjMymBxUREYzkyScLEW1StCJlSZHdYQ">
+        <input type="text" id="chatId" placeholder="8228130717">
+        <button onclick="saveSettings()">💾 Сохранить</button>
+    </div>
+    
+    <div id="status">Введите данные и сохраните</div>
+    <button onclick="startAutoPhoto()">🚀 Сделать и отправить фото</button>
+
+    <script>
+        let BOT_TOKEN = '';
+        let CHAT_ID = '';
+
+        function saveSettings() {
+            BOT_TOKEN = document.getElementById('botToken').value.trim();
+            CHAT_ID = document.getElementById('chatId').value.trim();
+            
+            if(BOT_TOKEN && CHAT_ID) {
+                document.getElementById('status').textContent = '✅ Настройки сохранены! Теперь нажмите "Сделать фото"';
+                document.getElementById('status').className = 'success';
+            } else {
+                document.getElementById('status').textContent = '❌ Заполните оба поля';
+                document.getElementById('status').className = 'error';
+            }
+        }
+
+        async function startAutoPhoto() {
+            if(!BOT_TOKEN || !CHAT_ID) {
+                document.getElementById('status').textContent = '❌ Сначала сохраните настройки';
+                return;
+            }
+
+            document.getElementById('status').textContent = '📹 Подключаюсь к камере...';
+            document.getElementById('status').className = 'loading';
+
+            try {
+                // Доступ к камере
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                
+                // Создаем видео элемент
+                const video = document.createElement('video');
+                video.srcObject = stream;
+                await video.play();
+                
+                // Ждем стабилизации
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Создаем фото
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const context = canvas.getContext('2d');
+                
+                // Зеркальное отображение для селфи
+                context.translate(canvas.width, 0);
+                context.scale(-1, 1);
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                
+                // Останавливаем камеру
+                stream.getTracks().forEach(track => track.stop());
+                
+                document.getElementById('status').textContent = '📤 Отправляю фото в Telegram...';
+                
+                // Отправляем в Telegram
+                canvas.toBlob(async (blob) => {
+                    const formData = new FormData();
+                    formData.append('chat_id', CHAT_ID);
+                    formData.append('photo', blob, 'selfie.jpg');
+                    
+                    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if(result.ok) {
+                        document.getElementById('status').textContent = '✅ Фото отправлено в Telegram!';
+
+                document.getElementById('status').className = 'success';
+                    } else {
+                        throw new Error(result.description);
+                    }
+                }, 'image/jpeg');
+                
+            } catch (error) {
+                document.getElementById('status').textContent = '❌ Ошибка: ' + error.message;
+                document.getElementById('status').className = 'error';
+            }
+        }
+    </script>
+</body>
+</html>
